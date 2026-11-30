@@ -136,6 +136,19 @@ public final class LootSimulator {
             return runs;
         }
 
+        /**
+         * 从存档里的结果接着采：恢复采样次数和各物品的命中次数（读档后内存里的样本已丢，深度搜索用）。
+         * 存档没记累计数量，totalCount 记 0；索引只用命中次数算概率，不受影响。
+         */
+        void resume(int previousRuns, List<LootIndex.Drop> drops) {
+            runs = previousRuns;
+            for (LootIndex.Drop drop : drops) {
+                if (drop.hits() <= 0) continue; // 只在静态结构里出现、没抽到过的候选
+                Map<ResourceLocation, ItemStat> stats = drop.potionGroup() ? potionStats : statMap;
+                stats.computeIfAbsent(drop.itemId(), id -> new ItemStat(id, drop.potionGroup())).runsAppeared = drop.hits();
+            }
+        }
+
         boolean advance(int targetRuns, long tickStart, long budgetNanos) {
             long start = System.nanoTime();
             while (runs < targetRuns && System.nanoTime() - tickStart < budgetNanos) {

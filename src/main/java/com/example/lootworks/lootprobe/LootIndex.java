@@ -168,7 +168,7 @@ public final class LootIndex {
 
     /**
      * 深度搜索：在已有结果上再采样 {@link #DEEP_STEP_RUNS} 次，插到队首。
-     * 本次运行里深度搜索过的表接着上次的样本加；其他情况（含读档恢复的结果）从头采到目标次数。
+     * 本次运行里深度搜索过的表接着上次的样本加；没有样本时（如读档恢复的结果）按存档里的命中次数还原后接着加。
      *
      * @return 是否开始了新的深度搜索
      */
@@ -177,13 +177,18 @@ public final class LootIndex {
         Entry entry = results.get(key);
         if (entry == null || entry.samplingFailed() || deepTargets.containsKey(key)
                 || !canDeepen(entry.runs())) return false;
-        deepTargets.put(key, Math.min(entry.runs() + DEEP_STEP_RUNS, DEEP_MAX_RUNS));
+        origins.putIfAbsent(key, origin.immutable());
         Work kept = retained.remove(key);
-        if (kept != null) working.put(key, kept);
+        if (kept == null) {
+            // 内存里的样本没了（读档、切存档后实例重建），用存档结果还原，避免从 0 重采到目标次数
+            kept = start(key);
+            kept.sampling().resume(entry.runs(), entry.drops());
+        }
+        working.put(key, kept);
+        deepTargets.put(key, Math.min(entry.runs() + DEEP_STEP_RUNS, DEEP_MAX_RUNS)); // 还原成功后再登记，出错时不留残余
         prefetch.remove(key);
         urgent.remove(key);
         urgent.addFirst(key);
-        origins.putIfAbsent(key, origin.immutable());
         return true;
     }
 
