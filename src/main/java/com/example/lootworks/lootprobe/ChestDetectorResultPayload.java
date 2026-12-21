@@ -19,7 +19,8 @@ import net.minecraft.world.item.Item;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 /** 同一份单向同步包用于缓存已就绪和打开菜单后才算完的情况。 */
-public record ChestDetectorResultPayload(int containerId, int runs, List<Drop> drops, int unobserved)
+public record ChestDetectorResultPayload(int containerId, int runs, List<Drop> drops, int unobserved,
+                                         boolean fateAvailable) // fateAvailable：这个目标能否改命（宝库注入失败时不能）
         implements CustomPacketPayload {
     public record Drop(Item item, int hits, double chance, boolean potionGroup) {}
 
@@ -39,7 +40,7 @@ public record ChestDetectorResultPayload(int containerId, int runs, List<Drop> d
         }
     }
 
-    private static final String PROTOCOL = "4"; // 4：新增深度搜索进度包
+    private static final String PROTOCOL = "5"; // 5：结果包新增 fateAvailable
 
     private static final Type<ChestDetectorResultPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(LootWorks.MODID, "chest_detector_result"));
@@ -57,6 +58,7 @@ public record ChestDetectorResultPayload(int containerId, int runs, List<Drop> d
             ByteBufCodecs.VAR_INT, ChestDetectorResultPayload::runs,
             DROP_CODEC.apply(ByteBufCodecs.list()), ChestDetectorResultPayload::drops,
             ByteBufCodecs.VAR_INT, ChestDetectorResultPayload::unobserved,
+            ByteBufCodecs.BOOL, ChestDetectorResultPayload::fateAvailable,
             ChestDetectorResultPayload::new);
 
     /** 注册从服务端下发的结果，处理时只更新对应的菜单实例。 */
@@ -71,9 +73,9 @@ public record ChestDetectorResultPayload(int containerId, int runs, List<Drop> d
     }
 
     /** 保留有效概率项，零概率仅作表中未命中候选计数。 */
-    static ChestDetectorResultPayload fromEntry(int containerId, @Nullable LootIndex.Entry entry) {
+    static ChestDetectorResultPayload fromEntry(int containerId, @Nullable LootIndex.Entry entry, boolean fateAvailable) {
         if (entry == null || entry.samplingFailed()) {
-            return new ChestDetectorResultPayload(containerId, 0, List.of(), 0);
+            return new ChestDetectorResultPayload(containerId, 0, List.of(), 0, fateAvailable);
         }
 
         List<Drop> observed = new ArrayList<>(); // 按最终概率降序存放
@@ -85,7 +87,7 @@ public record ChestDetectorResultPayload(int containerId, int runs, List<Drop> d
                 unobserved++;
             }
         }
-        return new ChestDetectorResultPayload(containerId, entry.runs(), List.copyOf(observed), unobserved);
+        return new ChestDetectorResultPayload(containerId, entry.runs(), List.copyOf(observed), unobserved, fateAvailable);
     }
 
     @Override

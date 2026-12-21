@@ -19,6 +19,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
@@ -90,6 +91,18 @@ public final class LootSimulator {
             builder.withLuck(player.getLuck()).withParameter(LootContextParams.THIS_ENTITY, player);
         }
         return builder.create(LootContextParamSets.CHEST);
+    }
+
+    /**
+     * 构造宝库开奖参数，与原版 VaultBlockEntity.Server#resolveItemsToEject 一致；幸运值由调用方给出
+     * （改命时取玩家当前幸运值，开奖时用改命那一刻记下的值），保证搜种子和开奖用的是同一套参数。
+     */
+    public static LootParams buildVaultParams(ServerLevel level, BlockPos origin, Player player, float luck) {
+        return new LootParams.Builder(level)
+                .withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(origin))
+                .withLuck(luck)
+                .withParameter(LootContextParams.THIS_ENTITY, player)
+                .create(LootContextParamSets.VAULT);
     }
 
     /**

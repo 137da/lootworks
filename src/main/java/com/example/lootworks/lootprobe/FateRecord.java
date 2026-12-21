@@ -13,6 +13,7 @@ import com.mojang.serialization.Codec;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.vault.VaultBlockEntity;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -55,8 +56,9 @@ public record FateRecord(Map<UUID, Long> seeds) {
         return chest.getData(TYPE);
     }
 
-    /** 这个箱子对这位玩家来说是否已经改过命（Lootr 按玩家，原版按整箱） */
+    /** 这个箱子对这位玩家来说是否已经改过命（Lootr、宝库按玩家，原版按整箱） */
     public static boolean isLocked(BlockEntity chest, ServerPlayer player) {
+        if (chest instanceof VaultBlockEntity) return VaultFate.has(chest, player.getUUID()); // 宝库记录单独存
         FateRecord record = of(chest);
         if (record.seeds().isEmpty()) return false;
         return LootrCompat.inspect(chest, player) == null || record.seeds().containsKey(player.getUUID());

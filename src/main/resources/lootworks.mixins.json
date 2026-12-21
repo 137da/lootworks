@@ -9,6 +9,7 @@
     "BlockEntityContainerMixin",
     "CompoundContainerAccess",
     "LootTableFillMixin",
+    "VaultServerMixin",
     "lootr.DefaultLootFillerMixin",
     "lootr.LootrInventoryMixin"
   ],

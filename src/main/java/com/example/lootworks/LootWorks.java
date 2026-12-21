@@ -9,6 +9,7 @@ import com.example.lootworks.lootprobe.FateHighlightPayload;
 import com.example.lootworks.lootprobe.FateHighlights;
 import com.example.lootworks.lootprobe.FateMaterial;
 import com.example.lootworks.lootprobe.FateRecord;
+import com.example.lootworks.lootprobe.VaultFate;
 import com.example.lootworks.lootprobe.FateResonance;
 import com.example.lootworks.lootprobe.LootIndex;
 import com.example.lootworks.lootprobe.LootIndexCommand;
@@ -68,6 +69,7 @@ public class LootWorks {
         modEventBus.addListener(ChestDetectorResultPayload::register);
         modEventBus.addListener(FateHighlightPayload::register);
         FateRecord.register(modEventBus);                  // 改命记录（箱子上的数据附件）
+        VaultFate.register(modEventBus);                   // 宝库改命记录（宝库上的数据附件）
         FateHighlights.register(modEventBus);              // 改命目标所在的格子
         FateResonance.register(modEventBus);               // 晶胚携带时的命运共鸣状态
         modEventBus.addListener(FateMaterial::register);   // 改命材料数据映射 lootworks:fate_materials
@@ -87,6 +89,7 @@ public class LootWorks {
             TestAddItemModifier.SERIALIZERS.register(modEventBus);
             NeoForge.EVENT_BUS.addListener(LootSimCommand::register);
             NeoForge.EVENT_BUS.addListener(LootIndexCommand::register);
+            NeoForge.EVENT_BUS.addListener(FateResonance::registerCommand); // /lootworks resonance 立刻推进晶胚
         }
 
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);

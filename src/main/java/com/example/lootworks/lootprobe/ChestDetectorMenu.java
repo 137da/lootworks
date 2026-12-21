@@ -5,10 +5,13 @@ import javax.annotation.Nullable;
 import com.example.lootworks.LootWorks;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.Container;
 import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.SimpleContainer;
@@ -16,8 +19,10 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.vault.VaultBlockEntity;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -35,6 +40,9 @@ public final class ChestDetectorMenu extends AbstractContainerMenu {
     public static final int BUTTON_DEEP_SEARCH = 1;  // 按钮编号：深度搜索
     public static final int BUTTON_DESELECT = 2;     // 按钮编号：取消选择（换结果后目标不在新列表里时用）
     public static final int BUTTON_SELECT_BASE = 3;  // 按钮编号：选目标，编号 - 3 = 列表下标
+    /** 禁止改命的物品，整合包作者可往里加；默认为空。药水整类按药水瓶本身的物品判断 */
+    public static final TagKey<Item> FATE_BLACKLIST =
+            TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(LootWorks.MODID, "fate_blacklist"));
     private static final int PROGRESS_INTERVAL_TICKS = 10; // 深度搜索进度每隔多少 tick 同步一次
 
     // 槽位坐标，界面按同样的数值画槽位框
@@ -101,6 +109,11 @@ public final class ChestDetectorMenu extends AbstractContainerMenu {
                 || !level.isLoaded(position) || level.getBlockEntity(position) != target.chest()) {
             return false;
         }
+        if (target.chest() instanceof VaultBlockEntity vault) {
+            // 宝库：领过奖励就失效；数据包或命令改了宝库的表也失效
+            return !vault.getServerData().hasRewardedPlayer(target.player())
+                    && target.table().equals(vault.getConfig().lootTable());
+        }
         LootrCompat.LootrView lootr = LootrCompat.inspect(target.chest(), target.player());
         if (lootr != null) {
             return !lootr.opened() && target.table().equals(lootr.table());
@@ -119,7 +132,7 @@ public final class ChestDetectorMenu extends AbstractContainerMenu {
             LootIndex.Entry entry = index.cached(target.level().dimension(), tableId);
             if (result == null) {
                 if (entry != null || !index.hasTable(tableId)) {
-                    result = ChestDetectorResultPayload.fromEntry(containerId, entry);
+                    result = ChestDetectorResultPayload.fromEntry(containerId, entry, fateAvailable());
                     PacketDistributor.sendToPlayer(target.player(), result);
                 }
                 return;
@@ -134,7 +147,7 @@ public final class ChestDetectorMenu extends AbstractContainerMenu {
                 return;
             }
             // 每 tick 都会调用，出错时发一个「采样失败」的空结果，避免下个 tick 重复报错
-            result = ChestDetectorResultPayload.fromEntry(containerId, null);
+            result = ChestDetectorResultPayload.fromEntry(containerId, null, fateAvailable());
             PacketDistributor.sendToPlayer(target.player(), result);
             LootProbeErrors.report(target.player(), "检测结果同步", describe(), error);
         }
@@ -161,10 +174,15 @@ public final class ChestDetectorMenu extends AbstractContainerMenu {
             PacketDistributor.sendToPlayer(player, new ChestDetectorResultPayload.DeepSearchProgress(containerId, 0, 0));
         }
         if (entry != null && !entry.samplingFailed() && entry.runs() != result.runs()) {
-            result = ChestDetectorResultPayload.fromEntry(containerId, entry);
+            result = ChestDetectorResultPayload.fromEntry(containerId, entry, fateAvailable());
             selected = -1; // 客户端按物品重新定位后会把选择发回来
             PacketDistributor.sendToPlayer(player, result);
         }
+    }
+
+    /** 服务端：目标能否改命。试炼宝库要靠开奖时的注入，被其他模组占掉时不能改命 */
+    private boolean fateAvailable() {
+        return !(target.chest() instanceof VaultBlockEntity) || VaultFate.ready();
     }
 
     /** 日志用的现场信息 */
@@ -218,12 +236,16 @@ public final class ChestDetectorMenu extends AbstractContainerMenu {
     /** 服务端执行改命：校验 → 算新概率 → 搜种子 → 扣材料，成功后关窗 */
     private void fate() {
         ServerPlayer player = target.player();
-        if (result == null || result.runs() == 0 || selected < 0 || !stillValid(player)) return;
+        if (result == null || result.runs() == 0 || selected < 0 || !fateAvailable() || !stillValid(player)) return;
         ItemStack stack = material.getItem(0);
         FateMaterial fateMaterial = FateMaterial.of(stack);
         if (fateMaterial == null) return;
 
         ChestDetectorResultPayload.Drop drop = result.drops().get(selected);
+        if (isFateBlocked(drop.item())) { // 在扣材料之前拦下，材料原样留在槽里
+            player.displayClientMessage(Component.translatable("message.lootworks.chest_detector.fate_blocked"), true);
+            return;
+        }
         double p = drop.chance();
         if (p <= 0.0 || p >= 1.0) return; // 未得出有效概率或已必出的物品不再消耗材料改命
         double q = fateMaterial.boost(p, stack);
@@ -256,6 +278,11 @@ public final class ChestDetectorMenu extends AbstractContainerMenu {
             case SEARCH_FAILED ->
                     player.displayClientMessage(Component.translatable("message.lootworks.chest_detector.fate_failed"), true);
         }
+    }
+
+    /** 物品是否在禁止改命标签里；标签会同步到客户端，界面也用它把按钮变灰 */
+    public static boolean isFateBlocked(Item item) {
+        return item.builtInRegistryHolder().is(FATE_BLACKLIST);
     }
 
     /** 返回当前概率结果，尚未收到则为空。 */

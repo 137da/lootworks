@@ -16,6 +16,7 @@ import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.vault.VaultBlockEntity;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.phys.Vec3;
 
@@ -54,7 +55,9 @@ public final class FateService {
         if (FateRecord.isLocked(chest, player)) return Outcome.LOCKED;
 
         ServerLevel level = player.serverLevel();
-        boolean personal = LootrCompat.inspect(chest, player) != null;
+        boolean vault = chest instanceof VaultBlockEntity; // 宝库：开奖时才抽，种子和幸运值记在 VaultFate 里
+        boolean personal = vault || LootrCompat.inspect(chest, player) != null;
+        float luck = player.getLuck(); // 搜种子和宝库开奖都用这一刻的幸运值
         BlockPos pos = chest.getBlockPos();
         LootTable lootTable = level.getServer().reloadableRegistries().getLootTable(table);
         // 精确补抽概率 r = (q - p) / (1 - p)：命中时换必出种子，未命中时不动原箱子种子，最终概率仍精确等于 q 且绝不反向改命
@@ -67,7 +70,8 @@ public final class FateService {
         int tries = 0;
         if (hit) {
             // 开箱参数与真实开箱一致：原版和 Lootr 都以开箱玩家为 THIS_ENTITY，这里假定改命者就是开箱者
-            var params = LootSimulator.buildChestParams(level, pos, player);
+            var params = vault ? LootSimulator.buildVaultParams(level, pos, player, luck)
+                    : LootSimulator.buildChestParams(level, pos, player);
             Predicate<ItemStack> matches = stack -> stack.is(target) && LootSimulator.Sampling.isPotionGroup(stack) == potionGroup;
             LootBoost.SeedSearch search = LootBoost.searchHitSeed(lootTable, params, matches, guaranteed, random);
             if (!search.found()) {
@@ -81,8 +85,12 @@ public final class FateService {
                 container.setLootTable(table, recordedSeed);
             }
         }
-        FateRecord.put(chest, player.getUUID(), recordedSeed);
-        FateHighlights.rememberTarget(chest, player.getUUID(), personal, target, potionGroup);
+        if (vault) {
+            VaultFate.put(chest, player.getUUID(), recordedSeed, luck); // 宝库没有格子，不做开箱高亮
+        } else {
+            FateRecord.put(chest, player.getUUID(), recordedSeed);
+            FateHighlights.rememberTarget(chest, player.getUUID(), personal, target, potionGroup);
+        }
         LootWorks.LOGGER.info("改命成功：玩家 {} 坐标 {} 表 {} 目标 {} 概率 {} → {} 补抽={} 种子 {}（尝试 {} 次）",
                 player.getScoreboardName(), pos.toShortString(), table.location(), target,
                 String.format("%.4f", p), String.format("%.4f", q), hit ? "命中" : "保留原种子", recordedSeed, tries);

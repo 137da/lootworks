@@ -17,10 +17,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.vault.VaultBlockEntity;
+import net.minecraft.world.level.block.entity.vault.VaultConfig;
+import net.minecraft.world.level.storage.loot.BuiltInLootTables;
 import net.minecraft.world.level.storage.loot.LootTable;
 
 /**
- * 宝箱检测器：潜行 + 右键未开过的奖励箱，打开概率界面。
+ * 宝箱检测器：潜行 + 右键未开过的奖励箱或没领过的试炼宝库，打开概率界面。
  * <p>
  * 与万能钥匙？一样用 onItemUseFirst：在箱子自身的右键逻辑之前执行，返回非 PASS 即可阻止开箱，
  * 因此不会触发战利品生成；未潜行时返回 PASS，让普通右键照常开箱。
@@ -40,9 +43,10 @@ public class ChestDetectorItem extends Item {
             return InteractionResult.PASS; // 只有潜行 + 右键才触发检测，普通右键照常开箱
         }
         BlockEntity blockEntity = level.getBlockEntity(context.getClickedPos());
-        if (blockEntity == null || !LootContainers.isSupported(blockEntity)
-                || !(blockEntity instanceof RandomizableContainer container)) {
-            return InteractionResult.PASS; // 不在支持范围（箱子、陷阱箱、木桶、潜影盒）内，按原版处理
+        boolean chest = blockEntity != null && LootContainers.isSupported(blockEntity)
+                && blockEntity instanceof RandomizableContainer;
+        if (!chest && !(blockEntity instanceof VaultBlockEntity)) {
+            return InteractionResult.PASS; // 不在支持范围（箱子、陷阱箱、木桶、潜影盒、试炼宝库）内，按原版处理
         }
         // 客户端不知道箱子有没有战利品表（不同步），统一交给服务端判断；这里只负责不在本地开箱
         if (!(level instanceof ServerLevel serverLevel) || !(player instanceof ServerPlayer serverPlayer)) {
@@ -53,26 +57,36 @@ public class ChestDetectorItem extends Item {
         }
         player.getCooldowns().addCooldown(this, COOLDOWN_TICKS);
         try {
-            return inspect(serverLevel, serverPlayer, blockEntity, container, context.getClickedPos());
+            return inspect(serverLevel, serverPlayer, blockEntity, context.getClickedPos());
         } catch (RuntimeException error) {
             LootProbeErrors.report(player, "宝箱检测", "玩家 " + player.getScoreboardName() + "，坐标 "
-                    + context.getClickedPos().toShortString() + "，战利品表 " + container.getLootTable(), error);
+                    + context.getClickedPos().toShortString() + "，方块实体 " + blockEntity.getType(), error);
             return InteractionResult.FAIL;
         }
     }
 
-    /** 服务端：读出箱子的战利品表，校验后打开检测界面 */
+    /** 服务端：读出箱子或宝库的战利品表，校验后打开检测界面 */
     private InteractionResult inspect(ServerLevel serverLevel, ServerPlayer serverPlayer, BlockEntity blockEntity,
-                                      RandomizableContainer container, BlockPos pos) {
+                                      BlockPos pos) {
         Player player = serverPlayer;
         ResourceKey<LootTable> table;
         LootrCompat.LootrView lootr = LootrCompat.inspect(blockEntity, serverPlayer);
-        if (lootr != null) {
+        if (blockEntity instanceof VaultBlockEntity vault) {
+            // 宝库：表存在方块实体的 config 里（不看 ominous 方块状态），每个玩家只能领一次
+            VaultConfig config = vault.getConfig();
+            if (config.lootTable() == BuiltInLootTables.EMPTY || config.keyItem().isEmpty()) {
+                return tell(player, "message.lootworks.chest_detector.no_loot"); // 和原版一样，这种宝库插不进钥匙
+            }
+            if (vault.getServerData().hasRewardedPlayer(serverPlayer)) {
+                return tell(player, "message.lootworks.chest_detector.vault_rewarded");
+            }
+            table = config.lootTable();
+        } else if (lootr != null) {
             // Lootr：战利品表常驻，「开没开过」按玩家各自判断
             if (lootr.opened()) return tell(player, "message.lootworks.chest_detector.lootr_opened");
             table = lootr.table();
         } else {
-            table = container.getLootTable();
+            table = ((RandomizableContainer) blockEntity).getLootTable();
             if (table == null) return tell(player, "message.lootworks.chest_detector.no_loot");
         }
 
