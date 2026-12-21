@@ -127,7 +127,8 @@ public final class ChestDetectorScreen extends AbstractContainerScreen<ChestDete
         // 选了可改命的目标（概率在 0~100% 之间）、放了材料、结果可用时才能改命；最终校验仍在服务端
         int selected = menu.selected();
         boolean validTarget = selected >= 0 && selected < drops.size()
-                && drops.get(selected).chance() > 0.0 && drops.get(selected).chance() < 1.0;
+                && drops.get(selected).chance() > 0.0 && drops.get(selected).chance() < 1.0
+                && !ChestDetectorMenu.isFateBlocked(drops.get(selected).stack().getItem()); // 禁止改命的物品
         fateButton.active = validTarget && FateMaterial.of(menu.materialStack(), true) != null
                 && displayedResult != null && displayedResult.runs() > 0;
         updateDeepButton();
@@ -266,8 +267,9 @@ public final class ChestDetectorScreen extends AbstractContainerScreen<ChestDete
         ItemStack stack = menu.materialStack();
         FateMaterial material = FateMaterial.of(stack, true);
         boolean alreadyGuaranteed = drop.chance() >= 1.0;
+        boolean blocked = ChestDetectorMenu.isFateBlocked(drop.stack().getItem()); // 在禁止改命标签里
         String chances = drop.percentage();
-        String boosted = (material == null || alreadyGuaranteed) ? ""
+        String boosted = (material == null || alreadyGuaranteed || blocked) ? ""
                 : " → " + formatChance(material.boost(drop.chance(), stack));
         int chanceWidth = font.width(chances + boosted);
         String name = drop.name().getString();
@@ -280,7 +282,8 @@ public final class ChestDetectorScreen extends AbstractContainerScreen<ChestDete
         graphics.drawString(font, chances, chanceX, lineY, TEXT_COLOR, false);
         graphics.drawString(font, boosted, chanceX + font.width(chances), lineY, BOOSTED_COLOR, false);
 
-        Component hint = alreadyGuaranteed ? Component.translatable(TEXT_KEY + "already_guaranteed")
+        Component hint = blocked ? Component.translatable(TEXT_KEY + "fate_blocked")
+                : alreadyGuaranteed ? Component.translatable(TEXT_KEY + "already_guaranteed")
                 : material == null ? Component.translatable(TEXT_KEY + "put_material")
                 : stack.is(LootProbeItems.DESTINED_CRYSTAL.get()) ? Component.translatable(TEXT_KEY + "destined_use")
                 : Component.translatable(TEXT_KEY + "material_use", material.usedCount(stack), material.maxCount());

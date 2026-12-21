@@ -1,7 +1,7 @@
 # LootWorks (宝藏工坊)
 
 > Inspect unopened structure loot chests in real time, reveal Treasure Cores, and boost target item drop odds with fate-rewriting tools.  
-> **Minecraft `1.20.1`** · **Forge `>= 47.4.23`** · **Mod ID: `lootworks`** · **Current Version: `0.1.2-beta+1.20.1`**
+> **Minecraft `1.20.1`** · **Forge `>= 47.4.23`** · **Mod ID: `lootworks`** · **Current Version: `0.1.3-beta+1.20.1`**
 
 - **Modrinth**: <https://modrinth.com/mod/lootworks>
 - **Source Code**: <https://github.com/137da/lootworks>
@@ -16,6 +16,7 @@
 - **Fate Rewriting (`命运改写`)**: Select a target item inside the Chest Detector and feed **Fate Dust (`命运粉尘`)**, **Fate Crystal (`命运水晶`)**, or **Destined Crystal (`命定水晶`)** to reroll and lock a higher-odds loot seed (with **Destined Crystal** guaranteeing the selected drop).
 - **Search & Deep Search (`搜索与深度搜索`)**: Filter the detector list by item name (Pinyin supported when [JustEnoughCharacters](https://modrinth.com/mod/just-enough-characters) is installed) or by mod with `@modname`; use **Deep Search** to sample 10,000 more chest openings per click (up to 100,000) and surface rare drops the first pass missed.
 - **Skeleton Key? & Core Reveal (`万能钥匙？` 与 铜锭淬炼)**: Crack an unopened structure loot chest to reveal a **Treasure Core (`宝藏核心`)**, and temper nearby dropped Copper Ingots on the ground into **Relic Metal Ingots (`遗物金属锭`)**.
+- **Modpack Customization**: Added empty item tag `lootworks:fate_blacklist` (`data/lootworks/tags/items/fate_blacklist.json`) so modpacks can disallow rewriting specific items.
 - **Built-in Advancement Chain**: Includes an in-game advancement tree guiding you through detection, fate rewriting, and Treasure Core crafting.
 
 ## Requirements & Compatibility
@@ -50,6 +51,7 @@
 - **命运改写**：在检测界面中锁定目标物品，消耗 **命运粉尘**、**命运水晶** 或 **命定水晶** 重塑容器命运种子；其中 **命定水晶** 可提供 100% 保底命中。
 - **搜索与深度搜索**：检测界面顶部可按物品名搜索（装了 JECH 时支持拼音），`@模组名` 按模组筛选；**深度搜索** 每次再模拟 10,000 次开箱（单表上限 100,000 次），找出首轮没抽到的稀有物品。
 - **万能钥匙？与宝藏核心**：强行撬开未开启的结构宝箱以提取 **宝藏核心**，并利用爆发余能将周围地面上的铜锭淬炼为 **遗物金属锭**。
+- **整合包定制**：新增空物品标签 `lootworks:fate_blacklist`（`data/lootworks/tags/items/fate_blacklist.json`），整合包可自定义禁止改命的物品。
 - **内置进度树**：提供完整的游戏内探索与改命引导进度链。
 
 ### 开源协议

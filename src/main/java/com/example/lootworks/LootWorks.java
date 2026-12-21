@@ -85,6 +85,7 @@ public class LootWorks {
         if (!FMLLoader.isProduction()) {
             MinecraftForge.EVENT_BUS.addListener(LootSimCommand::register);
             MinecraftForge.EVENT_BUS.addListener(LootIndexCommand::register);
+            MinecraftForge.EVENT_BUS.addListener(FateResonance::registerCommand); // /lootworks resonance 立刻推进晶胚
         }
 
         context.registerConfig(ModConfig.Type.COMMON, Config.SPEC);

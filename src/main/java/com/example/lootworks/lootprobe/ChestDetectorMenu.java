@@ -6,9 +6,11 @@ import com.example.lootworks.LootWorks;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.Container;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.SimpleContainer;
@@ -16,6 +18,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
@@ -34,6 +37,9 @@ public final class ChestDetectorMenu extends AbstractContainerMenu {
     public static final int BUTTON_DEEP_SEARCH = 1;  // 按钮编号：深度搜索
     public static final int BUTTON_DESELECT = 2;     // 按钮编号：取消选择（换结果后目标不在新列表里时用）
     public static final int BUTTON_SELECT_BASE = 3;  // 按钮编号：选目标，编号 - 3 = 列表下标
+    /** 禁止改命的物品，整合包作者可往里加；默认为空。药水整类按药水瓶本身的物品判断 */
+    public static final TagKey<Item> FATE_BLACKLIST =
+            TagKey.create(Registries.ITEM, new ResourceLocation(LootWorks.MOD_ID, "fate_blacklist"));
     private static final int PROGRESS_INTERVAL_TICKS = 10; // 深度搜索进度每隔多少 tick 同步一次
 
     // 槽位坐标，界面按同样的数值画槽位框
@@ -224,6 +230,10 @@ public final class ChestDetectorMenu extends AbstractContainerMenu {
         if (fateMaterial == null) return;
 
         ChestDetectorResultPayload.Drop drop = result.drops().get(selected);
+        if (isFateBlocked(drop.item())) { // 在扣材料之前拦下，材料原样留在槽里
+            player.displayClientMessage(Component.translatable("message.lootworks.chest_detector.fate_blocked"), true);
+            return;
+        }
         double p = drop.chance();
         if (p <= 0.0 || p >= 1.0) return; // 未得出有效概率或已必出的物品不再消耗材料改命
         double q = fateMaterial.boost(p, stack);
@@ -256,6 +266,11 @@ public final class ChestDetectorMenu extends AbstractContainerMenu {
             case SEARCH_FAILED ->
                     player.displayClientMessage(Component.translatable("message.lootworks.chest_detector.fate_failed"), true);
         }
+    }
+
+    /** 物品是否在禁止改命标签里；标签会同步到客户端，界面也用它把按钮变灰 */
+    public static boolean isFateBlocked(Item item) {
+        return item.builtInRegistryHolder().is(FATE_BLACKLIST);
     }
 
     /** 返回当前概率结果，尚未收到则为空。 */
