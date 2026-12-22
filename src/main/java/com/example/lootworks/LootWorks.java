@@ -18,7 +18,6 @@ import com.example.lootworks.lootprobe.LootProbeMenus;
 import com.example.lootworks.lootprobe.LootProbeRecipes;
 import com.example.lootworks.lootprobe.LootSimCommand;
 import com.example.lootworks.lootprobe.LootrCompat;
-import com.example.lootworks.lootprobe.TestAddItemModifier;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -84,9 +83,8 @@ public class LootWorks {
         NeoForge.EVENT_BUS.addListener(LootIndex::onDatapackSync); // 数据包重载后清空缓存
         NeoForge.EVENT_BUS.addListener(LootIndex::onServerStopped); // 关服时释放内存（缓存已随存档保存）
 
-        // 仅开发环境注册测试用 GLM 与调试命令，正式打包发行版自动跳过
+        // 仅开发环境注册调试命令，正式打包发行版自动跳过
         if (!FMLLoader.isProduction()) {
-            TestAddItemModifier.SERIALIZERS.register(modEventBus);
             NeoForge.EVENT_BUS.addListener(LootSimCommand::register);
             NeoForge.EVENT_BUS.addListener(LootIndexCommand::register);
             NeoForge.EVENT_BUS.addListener(FateResonance::registerCommand); // /lootworks resonance 立刻推进晶胚
