@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0
+// SPDX-License-Identifier: MIT
 package com.example.lootworks;
 
 import org.slf4j.Logger;

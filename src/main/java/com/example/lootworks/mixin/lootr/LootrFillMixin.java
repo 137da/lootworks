@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0
+// SPDX-License-Identifier: MIT
 package com.example.lootworks.mixin.lootr;
 
 import org.spongepowered.asm.mixin.Mixin;

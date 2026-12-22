@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0
+// SPDX-License-Identifier: MIT
 package com.example.lootworks;
 
 import net.minecraftforge.common.ForgeConfigSpec;
